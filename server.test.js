@@ -40,11 +40,19 @@ test("shared upload and ratings persist",async()=>{
     response=await fetch(server.base+"/uploads/"+id,{headers:{Range:"bytes=0-15"}});
     assert.equal(response.status,206);
     assert.equal((await response.arrayBuffer()).byteLength,16);
+    response=await fetch(server.base+"/api/youtube",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({friend:1,youtubeId:"dQw4w9WgXcQ",title:"Test clip"})});
+    assert.equal(response.status,201);
+    state=await response.json();
+    assert.equal(state.videos.find(v=>v.youtubeId==="dQw4w9WgXcQ").friend,1);
+    response=await fetch(server.base+"/api/youtube",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({friend:1,youtubeId:"dQw4w9WgXcQ"})});
+    assert.equal(response.status,409);
     await stop(server.child);
     server=await start(dir);
     state=await (await fetch(server.base+"/api/state")).json();
     assert.equal(state.scores["0-uploads-"+id],4);
-    assert.equal(state.videos.length,1);
+    assert.equal(state.videos.length,2);
   } finally {
     await stop(server.child);
     const uploads=path.join(dir,"uploads");

@@ -33,8 +33,8 @@ function currentItem() {
 function renderList() {
   const item=currentItem(); selectedKey=itemKey(item);
   $("#selectionTitle").textContent=type==="clips"?"Выбор клипа":"Выбор фото";
-  $("#uploadArea").hidden=type!=="clips";
-  $("#uploadButton").disabled=!connected||busy;
+  $("#youtubeForm").hidden=type!=="clips";
+  $("#uploadButton").disabled=busy;
   $("#mediaList").innerHTML=itemsFor(friend,type).map(v=>{
     const key=itemKey(v), score=scoreFor(friend,v.kind,v.id);
     return '<button class="media-choice '+(key===selectedKey?"selected":"")+'" data-key="'+escapeText(key)+'" aria-pressed="'+(key===selectedKey)+'">' +
@@ -49,7 +49,7 @@ function renderList() {
 function renderStars(message="") {
   const item=currentItem(), score=scoreFor(friend,item.kind,item.id);
   $("#stars").innerHTML=[1,2,3,4,5].map(n=>
-    '<button class="'+(n<=score?"filled":"")+'" data-score="'+n+'" aria-label="Оценка '+n+' из 5" aria-pressed="'+(n===score)+'" '+(!connected?"disabled":"")+'>★</button>'
+    '<button class="'+(n<=score?"filled":"")+'" data-score="'+n+'" aria-label="Оценка '+n+' из 5" aria-pressed="'+(n===score)+'">★</button>'
   ).join("");
   $("#ratingStatus").textContent=message||(score===null?"Пока без оценки":score+" из 5");
   $("#stars").querySelectorAll("button").forEach(b=>b.onclick=async()=>{
@@ -67,7 +67,15 @@ function renderViewer() {
   $("#mediaTitle").textContent=item.title;
   $("#mediaKind").textContent=type==="clips"?"Видеоклип":"Фотография";
   player.replaceChildren();
-  if(type==="clips") {
+  if(item.youtubeId) {
+    const frame=document.createElement("iframe");
+    frame.src="https://www.youtube-nocookie.com/embed/"+item.youtubeId;
+    frame.title=item.title;
+    frame.allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
+    frame.allowFullscreen=true;
+    frame.referrerPolicy="strict-origin-when-cross-origin";
+    player.append(frame);
+  } else if(type==="clips") {
     const video=document.createElement("video");video.controls=true;video.playsInline=true;video.preload="metadata";
     if(item.photo) video.poster=item.photo;
     video.src=item.src;player.append(video);
@@ -86,26 +94,24 @@ function selectType(next) {
 let seed=17;function random(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}
 let drops="";for(let i=0;i<95;i++){const x=970+random()*120,y=420+random()*155,r=random()*2.5+.4;drops+='<circle cx="'+x+'" cy="'+y+'" r="'+r+'"/>'}
 $("#drops").innerHTML=drops;
-$("#uploadButton").onclick=()=>$("#videoInput").click();
-$("#videoInput").onchange=async e=>{
-  const files=[...e.target.files];e.target.value="";
-  if(!files.length||busy||!connected)return;
+$("#youtubeForm").onsubmit=async e=>{
+  e.preventDefault();
+  if(busy)return;
+  const youtubeId=youtubeIdFromUrl($("#youtubeUrl").value.trim());
+  if(!youtubeId){$("#uploadStatus").textContent="Вставь корректную ссылку YouTube.";return}
   busy=true;$("#uploadButton").disabled=true;
-  let completed=0;
   try {
-    for(const file of files) {
-      if(!/\.(mp4|webm|mov|m4v)$/i.test(file.name)||file.size>100*1024*1024)
-        throw new Error("Нужен MP4, WebM, MOV или M4V до 100 МБ");
-      $("#uploadStatus").textContent="Загрузка "+(completed+1)+" / "+files.length+"…";
-      const form=new FormData();form.append("friend",friend);form.append("file",file);
-      sharedState=await requestApi("videos",{method:"POST",body:form});completed++;
-    }
-    selectedKey="";renderList();renderViewer();refreshAverages();
-    $("#uploadStatus").textContent="Загружено: "+completed;
+    const title=$("#youtubeTitle").value.trim()||"Клип YouTube";
+    sharedState=await requestApi("youtube",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({friend,youtubeId,title})});
+    const added=sharedState.videos.find(v=>v.friend===friend&&v.youtubeId===youtubeId);
+    selectedKey=added?itemKey({kind:"uploads",id:added.id}):"";
+    renderList();renderViewer();refreshAverages();
+    $("#youtubeForm").reset();
+    $("#uploadStatus").textContent=connected?"Клип добавлен":"Клип сохранён в этом браузере";
   } catch(err) {
-    selectedKey="";renderList();renderViewer();refreshAverages();
-    $("#uploadStatus").textContent="Загружено: "+completed+". "+err.message;
-  } finally {busy=false;$("#uploadButton").disabled=!connected}
+    $("#uploadStatus").textContent=err.message;
+  } finally {busy=false;$("#uploadButton").disabled=false}
 };
 async function refresh() {
   const changed=await syncState();
@@ -113,8 +119,8 @@ async function refresh() {
   if(!validFriend&&changed) refreshAverages();
   const banner=$("#modeBanner");
   banner.hidden=connected;
-  banner.textContent=connected?"":"Демонстрация GitHub Pages. Общая загрузка и оценки доступны на серверной версии.";
-  if(validFriend) $("#uploadButton").disabled=!connected||busy;
+  banner.textContent=connected?"":"Режим предпросмотра. Ссылки и оценки сохраняются только в этом браузере.";
+  if(validFriend) $("#uploadButton").disabled=busy;
 }
 async function init() {
   board.hidden=validFriend;page.hidden=!validFriend;
@@ -128,5 +134,6 @@ async function init() {
   if(validFriend){renderList();renderStars()}
 }
 window.addEventListener("focus",()=>{if(!busy)refresh()});
+window.addEventListener("storage",()=>{if(!busy)refresh()});
 setInterval(()=>{if(!document.hidden&&!busy)refresh()},20000);
 init();

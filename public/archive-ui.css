@@ -39,10 +39,12 @@ a{color:inherit;text-decoration:none}
 @media(max-width:760px){.media-layout{grid-template-columns:1fr}.friend-page{width:94%}.friend-top{margin-bottom:14px}.total{min-width:110px;padding:9px}.brand{letter-spacing:0}.status{display:none}.view-info{padding:14px}}
 .mode-banner{padding:9px 5%;background:#34291c;color:#ead0a4;font-size:13px;border-bottom:1px solid #55432e}
 .upload-area{margin-bottom:14px}
+.upload-area input{display:block;width:100%;margin-bottom:7px;padding:9px 10px;background:#171410;border:1px solid #554735;border-radius:6px;color:#e5ddcf;font:inherit;font-size:13px}
 .upload-button{width:100%;padding:10px;border:1px solid #9c683e;border-radius:6px;background:#48321f;color:#f5d6a5;font-weight:600}
 .upload-button:hover:not(:disabled){background:#5b3e26}
 button:disabled{opacity:.55;cursor:not-allowed}
 #uploadStatus{font-size:12px;color:#c5b394;margin-top:6px;overflow-wrap:anywhere}
 .placeholder{display:grid;place-items:center;width:100%;height:100%;background:#392b20;color:#b89a70}
 .media-choice>div:last-child{min-width:0;overflow-wrap:anywhere}
+.player iframe{width:100%;height:100%;border:0}
 

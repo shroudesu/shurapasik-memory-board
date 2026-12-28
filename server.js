@@ -11,7 +11,7 @@ const dataDir = path.resolve(process.env.DATA_DIR || path.join(root, "data"));
 const uploadsDir = path.join(dataDir, "uploads");
 const statePath = path.join(dataDir, "state.json");
 const maxUpload = 100 * 1024 * 1024;
-const types = {".html":"text/html; charset=utf-8",".js":"text/javascript; charset=utf-8",
+const types = {".html":"text/html; charset=utf-8",".js":"text/javascript; charset=utf-8",".json":"application/json; charset=utf-8",
   ".css":"text/css; charset=utf-8",".jpg":"image/jpeg",".png":"image/png",
   ".webm":"video/webm",".mp4":"video/mp4",".mov":"video/quicktime",".m4v":"video/mp4"};
 const videoExt = new Set([".webm",".mp4",".mov",".m4v"]);
@@ -19,6 +19,8 @@ await fs.mkdir(uploadsDir, {recursive:true});
 let state;
 try { state = JSON.parse(await fs.readFile(statePath, "utf8")); }
 catch (e) { if (e.code !== "ENOENT") throw e; state = {videos:[],scores:{}}; }
+const catalog = JSON.parse(await fs.readFile(path.join(publicDir,"catalog.json"),"utf8"));
+for (const item of catalog) if (!state.videos.some(v=>v.id===item.id)) state.videos.push(item);
 let queue = Promise.resolve();
 function update(fn) {
   const operation = queue.then(async () => {
@@ -46,7 +48,7 @@ async function body(req, limit) {
   return Buffer.concat(chunks);
 }
 function publicState() {
-  return {videos:state.videos.map(({id,friend,title,created,extension})=>({id,friend,title,created,extension})),scores:state.scores};
+  return {videos:state.videos.map(({id,friend,title,created,extension,youtubeId})=>({id,friend,title,created,extension,youtubeId})),scores:state.scores};
 }
 async function sendFile(req,res,file,contentType) {
   const stat=await fs.stat(file);
@@ -83,6 +85,22 @@ const server=http.createServer(async(req,res)=>{
       await update(s=>{s.scores[input.key]=input.value});
       return json(res,200,publicState());
     }
+    if(req.method==="POST" && url.pathname==="/api/youtube") {
+      let input;
+      try {input=JSON.parse((await body(req,4096)).toString("utf8"))} catch {return json(res,400,{error:"Некорректная ссылка"})}
+      const {friend,youtubeId}=input || {};
+      if(!Number.isInteger(friend)||friend<0||friend>3||typeof youtubeId!=="string"||!/^[A-Za-z0-9_-]{11}$/.test(youtubeId))
+        return json(res,400,{error:"Некорректная ссылка YouTube"});
+      const title=typeof input.title==="string" ? input.title.trim().slice(0,100) : "";
+      try {
+        await update(s=>{
+          if(s.videos.some(v=>v.friend===friend&&v.youtubeId===youtubeId))
+            throw Object.assign(new Error("Этот клип уже добавлен"),{status:409});
+          s.videos.push({id:randomUUID(),friend,title:title||"Клип YouTube",created:Date.now(),youtubeId});
+        });
+      } catch(e) {if(e.status===409)return json(res,409,{error:e.message});throw e}
+      return json(res,201,publicState());
+    }
     if(req.method==="POST" && url.pathname==="/api/videos") {
       const bytes=await body(req,maxUpload+65536);
       let form;
@@ -106,7 +124,7 @@ const server=http.createServer(async(req,res)=>{
       if(url.pathname.startsWith("/uploads/")) {
         const id=url.pathname.slice("/uploads/".length);
         const item=state.videos.find(v=>v.id===id);
-        if(!item) return json(res,404,{error:"Видео не найдено"});
+        if(!item||!item.extension) return json(res,404,{error:"Видео не найдено"});
         return await sendFile(req,res,path.join(uploadsDir,item.id+item.extension),types[item.extension]);
       }
       let relative=decodeURIComponent(url.pathname).replace(/^\/+/,"") || "index.html";
