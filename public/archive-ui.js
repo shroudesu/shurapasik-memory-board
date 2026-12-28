@@ -10,20 +10,21 @@ function boardCards() {
   $("#photos").innerHTML=people.map((p,i)=>{
     const url=new URL(location.href);url.search="";url.hash="";url.searchParams.set("friend",i);
     return '<a class="photo p'+(i+1)+'" href="'+escapeText(url.href)+'" target="_blank" rel="noopener">' +
-      '<i class="pin"></i><div class="image">'+portrait(p,i)+'</div><div class="caption">'+p[0]+
+      '<i class="pin"></i><div class="image">'+(profileOverrides[i]
+        ? '<img src="'+profileOverrides[i].avatar+'" alt="'+escapeText(p[0])+'">'
+        : portrait(p,i))+'</div><div class="caption">'+p[0]+
       '<span class="number">№ 0'+(i+1)+'</span></div><div class="subcap" data-average="'+i+'"></div></a>';
   }).join("");
   refreshAverages();
 }
 function refreshAverages() {
   document.querySelectorAll("[data-average]").forEach(el=>{
-    const i=+el.dataset.average, count=3+sharedState.videos.filter(v=>v.friend===i).length;
-    el.textContent="★ "+formatScore(averageFor(i))+" · "+count+" клипов · 3 фото";
+    const i=+el.dataset.average;
+    el.textContent=formatScore(averageFor(i))+" · "+itemsFor(i,"clips").length+" клипов · "+itemsFor(i,"photos").length+" фото";
   });
   if(validFriend) {
-    $("#totalScore").textContent="★ "+formatScore(averageFor(friend));
-    const count=3+sharedState.videos.filter(v=>v.friend===friend).length;
-    $("#friendCount").textContent=count+" клипов · 3 фотографии";
+    $("#totalScore").textContent=formatScore(averageFor(friend));
+    $("#friendCount").textContent=itemsFor(friend,"clips").length+" клипов · "+itemsFor(friend,"photos").length+" фото";
   }
 }
 function currentItem() {
@@ -31,7 +32,7 @@ function currentItem() {
   return items.find(x=>itemKey(x)===selectedKey)||items[0];
 }
 function renderList() {
-  const item=currentItem(); selectedKey=itemKey(item);
+  const item=currentItem(); selectedKey=item ? itemKey(item) : "";
   $("#selectionTitle").textContent=type==="clips"?"Выбор клипа":"Выбор фото";
   $("#youtubeForm").hidden=type!=="clips";
   $("#uploadButton").disabled=busy;
@@ -47,7 +48,9 @@ function renderList() {
   });
 }
 function renderStars(message="") {
-  const item=currentItem(), score=scoreFor(friend,item.kind,item.id);
+  const item=currentItem();
+  if(!item){$("#stars").replaceChildren();$("#ratingStatus").textContent="";return}
+  const score=scoreFor(friend,item.kind,item.id);
   $("#stars").innerHTML=[1,2,3,4,5].map(n=>
     '<button class="'+(n<=score?"filled":"")+'" data-score="'+n+'" aria-label="Оценка '+n+' из 5" aria-pressed="'+(n===score)+'">★</button>'
   ).join("");
@@ -63,6 +66,14 @@ function renderStars(message="") {
 }
 function renderViewer() {
   const item=currentItem(), player=$("#player");
+  if(!item){
+    selectedKey="";
+    $("#mediaTitle").textContent=type==="photos"?"Пока нет фотографий":"Пока нет клипов";
+    $("#mediaKind").textContent="";
+    player.replaceChildren();
+    const empty=document.createElement("p");empty.textContent="Материалы ещё не добавлены";player.append(empty);
+    renderStars();return;
+  }
   selectedKey=itemKey(item);
   $("#mediaTitle").textContent=item.title;
   $("#mediaKind").textContent=type==="clips"?"Видеоклип":"Фотография";
@@ -115,7 +126,10 @@ $("#youtubeForm").onsubmit=async e=>{
 };
 async function refresh() {
   const changed=await syncState();
-  if(validFriend&&!busy&&changed){refreshAverages();renderList();renderStars()}
+  if(validFriend&&!busy&&changed){
+    refreshAverages();const previous=selectedKey;renderList();
+    if(!previous||previous!==selectedKey)renderViewer();else renderStars();
+  }
   if(!validFriend&&changed) refreshAverages();
   const banner=$("#modeBanner");
   banner.hidden=connected;

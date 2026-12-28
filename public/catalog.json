@@ -1,1 +1,23 @@
-[]
+[
+  {
+    "id": "yt-0-6FXvU9G7Uec",
+    "friend": 0,
+    "title": "Клип 1",
+    "youtubeId": "6FXvU9G7Uec",
+    "created": 1700000000003
+  },
+  {
+    "id": "yt-0-w4nt7xTpKTg",
+    "friend": 0,
+    "title": "Клип 2",
+    "youtubeId": "w4nt7xTpKTg",
+    "created": 1700000000002
+  },
+  {
+    "id": "yt-0-nhwTIeXiihM",
+    "friend": 0,
+    "title": "Клип 3",
+    "youtubeId": "nhwTIeXiihM",
+    "created": 1700000000001
+  }
+]

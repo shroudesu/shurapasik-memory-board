@@ -1,6 +1,7 @@
 let sharedState = { videos: [], scores: {} };
 let connected = false;
 let catalog = [];
+const profileOverrides = {0:{avatar:"media/oleg-avatar.png"}};
 const mediaTitles = {
   clips: ["Смешной дубль", "Тот самый танец", "Вечерняя прогулка"],
   photos: ["Общее фото", "Летний день", "Кадр из поездки"]
@@ -16,7 +17,7 @@ function scoreFor(friend, kind, id) {
   return initialScores[friend][(kind === "clips" ? 0 : 3) + id];
 }
 function itemsFor(friend, type) {
-  const demos = mediaTitles[type].map((title, id) => ({title, id, kind:type, photo:"media/" + friend + "-photo-" + id + ".jpg",
+  const demos = profileOverrides[friend] ? [] : mediaTitles[type].map((title, id) => ({title, id, kind:type, photo:"media/" + friend + "-photo-" + id + ".jpg",
     src:type === "clips" ? "media/" + friend + "-clip-" + id + ".webm" : null}));
   if (type !== "clips") return demos;
   const uploads = sharedState.videos.filter(v => v.friend === friend).sort((a,b) => b.created-a.created)
@@ -27,17 +28,11 @@ function itemsFor(friend, type) {
   return [...uploads, ...demos];
 }
 function averageFor(friend) {
-  let total=0, count=0;
-  for (const kind of ["clips","photos","uploads"]) {
-    if (kind === "uploads") {
-      for (const v of sharedState.videos.filter(v=>v.friend===friend)) {
-        const score=scoreFor(friend,kind,v.id); if(score!==null){total+=score;count++}
-      }
-    } else for(let i=0;i<3;i++){total+=scoreFor(friend,kind,i);count++}
-  }
-  return count ? total/count : 0;
+  const scores=[...itemsFor(friend,"clips"),...itemsFor(friend,"photos")]
+    .map(item=>scoreFor(friend,item.kind,item.id)).filter(score=>score!==null);
+  return scores.length ? scores.reduce((a,b)=>a+b,0)/scores.length : null;
 }
-function formatScore(value) { return value.toFixed(1).replace(".",","); }
+function formatScore(value) { return value===null ? "Без оценки" : "★ "+value.toFixed(1).replace(".",","); }
 function escapeText(value) {
   return String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 }
