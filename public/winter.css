@@ -1,0 +1,20 @@
+.board-wrap{position:relative;isolation:isolate;margin-top:45px}
+.board-wrap>.snowcap{position:absolute;z-index:9;top:-34px;left:-.4%;width:100.8%;height:88px;pointer-events:none;filter:drop-shadow(0 3px 3px #1119)}
+.board-wrap>.winter-lights{position:absolute;z-index:7;top:24px;left:1%;width:98%;height:78px;overflow:visible;pointer-events:none}
+.winter-lights .light-glow{animation:lightBreathe var(--period,3s) ease-in-out infinite alternate;animation-delay:var(--delay,0s)}
+.winter-lights .glass{animation:glassBreathe var(--period,3s) ease-in-out infinite alternate;animation-delay:var(--delay,0s)}
+@keyframes lightBreathe{0%{opacity:.42}100%{opacity:.95}}
+@keyframes glassBreathe{0%{filter:brightness(.88)}100%{filter:brightness(1.18)}}
+@media(max-width:700px){
+ .board-wrap{margin-top:37px}
+ .board-wrap>.snowcap{height:68px;top:-24px}
+ .board-wrap>.winter-lights{top:18px;height:68px}
+ .board-wrap>.board{padding-top:76px}
+}
+@media(prefers-reduced-motion:reduce){
+ .winter-lights .light-glow,.winter-lights .glass,.photo,.photo .image img,.photo .image:after{animation:none!important}
+ #snowCanvas{display:none}
+}
+
+
+.photo .image img{filter:sepia(.16) contrast(1.06) brightness(.96)}
