@@ -1,4 +1,4 @@
-name: Publish visual preview
+name: Publish Lobby Club
 on:
   push:
     branches: [main]
@@ -21,7 +21,7 @@ jobs:
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: public
+          path: pages-site
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
